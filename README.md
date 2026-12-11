@@ -2,7 +2,7 @@
 
 # 🛡️ Buzzer Detector API
 
-**REST API Klasifikasi Akun Buzzer Media Sosial Menggunakan Hybrid Stacking Ensemble Learning**
+**REST API untuk Klasifikasi Akun Buzzer Media Sosial**
 
 ![Python](https://img.shields.io/badge/Python-3.13.18-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115.6-009688?style=for-the-badge&logo=fastapi&logoColor=white)
@@ -18,49 +18,34 @@ _Purwarupa Sistem Tugas Akhir (Skripsi) — Program Studi Informatika, Universit
 
 ## 📌 Ringkasan Proyek
 
-**Buzzer Detector API** adalah layanan _backend_ berbasis **FastAPI** yang bertugas menjalankan pipeline prapemrosesan teks, rekayasa fitur perilaku (_behavior feature engineering_), hingga inferensi model **Hybrid Stacking Ensemble 2-Level** untuk mendeteksi akun buzzer pada platform media sosial X (Twitter).
+**Buzzer Detector API** adalah layanan _backend_ berbasis **FastAPI** untuk mendeteksi akun buzzer pada platform media sosial X (Twitter) menggunakan model Hybrid Stacking Ensemble 2-Level.
 
-Repositori ini dirancang terpisah (_decoupled architecture_) dari antarmuka pengguna ([`buzzer-detector-ui`](https://github.com/MiftahElfn/buzzer-detector-ui)) agar proses komputasi _machine learning_ terisolasi dengan baik di dalam kontainer Docker.
+Repositori ini terpisah dari antarmuka pengguna ([`buzzer-detector-ui`](https://github.com/MiftahElfn/buzzer-detector-ui)) agar proses komputasi _machine learning_ terisolasi di dalam kontainer Docker.
 
 ---
 
 ## 🧠 Arsitektur Model Hybrid Stacking (2-Level)
 
-Model mengintegrasikan dua modalitas fitur menjadi vektor gabungan berdimensi **5.005 fitur** melalui penggabungan horizontal (`scipy.sparse.hstack`):
+Model menggabungkan **5 fitur perilaku** dan **5.000 fitur TF-IDF** (teks) menjadi vektor 5.005 fitur untuk klasifikasi.
 
-1. **5 Fitur Perilaku (_Behavior Features_):**
-   - `followers_ratio` = $\frac{\text{followers\_count}}{\text{friends\_count} + 1}$
-   - `tweet_freq` = $\frac{\text{statuses\_count}}{\text{account\_age\_days} + 1}$
-   - `fav_per_tweet` = $\frac{\text{favourites\_count}}{\text{statuses\_count} + 1}$
-   - `listed_ratio` = $\frac{\text{listed\_count}}{\text{followers\_count} + 1}$
-   - `verified_flag` = $1$ jika terverifikasi, $0$ jika tidak
-     _(Seluruh rasio dihitung dengan Laplace smoothing $+1$ dan distandarisasi menggunakan `StandardScaler`)._
-2. **5.000 Fitur Teks (_TF-IDF_):**
-   - Ekstraksi _unigram & bigram_ dari konten cuitan berbahasa Inggris yang telah melalui tahap _text cleaning_ (lowercase, penghapusan URL, mention, hashtag, dan karakter non-alfabet).
+**Level-0 (Base Learners):**
 
-```mermaid
-flowchart TD
-    A[Input: Teks Cuitan & Metadata Profil] --> B1[Text Cleaning & TF-IDF 5.000 Fitur]
-    A --> B2[5 Rasio Perilaku + StandardScaler]
-    B1 --> C[Horizontal Stack: 5.005 Fitur Hybrid]
-    B2 --> C
-    C --> D1[Level-0: Logistic Regression]
-    C --> D2[Level-0: Random Forest]
-    C --> D3[Level-0: XGBoost Classifier]
-    D1 -->|predict_proba| E[Level-1 Meta-Learner: Logistic Regression]
-    D2 -->|predict_proba| E
-    D3 -->|predict_proba| E
-    E --> F[Output: Klasifikasi Kelas 0 Non-Buzzer / Kelas 1 Buzzer]
-```
+- Logistic Regression
+- Random Forest
+- XGBoost Classifier
 
-### 📊 Performa Evaluasi Uji Murni (`0% Account Overlap`)
+**Level-1 (Meta-Learner):**
 
-| Metrik Evaluasi                   |    Skor    |
-| :-------------------------------- | :--------: |
-| **Akurasi Uji (_Test Accuracy_)** | **97,22%** |
-| **ROC-AUC Score**                 | **0,9913** |
-| **PR-AUC Score**                  | **0,9477** |
-| **F1-Score (Kelas Buzzer)**       | **0,9282** |
+- Logistic Regression (menggabungkan prediksi Level-0)
+
+### 📊 Performa Model
+
+| Metrik            | Skor   |
+| ----------------- | ------ |
+| Akurasi           | 97,22% |
+| ROC-AUC           | 0,9913 |
+| PR-AUC            | 0,9477 |
+| F1-Score (Buzzer) | 0,9282 |
 
 ---
 
@@ -68,23 +53,23 @@ flowchart TD
 
 ```text
 buzzer-detector-api/
-├── Dockerfile                          # Konfigurasi container untuk deployment (Render)
-├── requirements.txt                    # Daftar dependensi Python terkunci sesuai training
-├── main.py                             # Aplikasi utama FastAPI (/health & /predict)
-├── tfidf_vectorizer_clean.pkl          # Artefak TF-IDF Vectorizer terlatih
-├── behavior_scaler_clean.pkl           # Artefak StandardScaler fitur perilaku
-├── hybrid_stacking_model_clean.pkl     # Artefak model Hybrid Stacking Ensemble
+├── Dockerfile                          # Konfigurasi container untuk deployment
+├── requirements.txt                    # Dependensi Python
+├── main.py                             # Aplikasi FastAPI (/health & /predict)
+├── tfidf_vectorizer_clean.pkl          # TF-IDF Vectorizer terlatih
+├── behavior_scaler_clean.pkl           # StandardScaler fitur perilaku
+├── hybrid_stacking_model_clean.pkl     # Model Hybrid Stacking Ensemble
 ├── .gitignore                          # Pengecualian .venv dan __pycache__
 └── README.md                           # Dokumentasi repositori
 ```
 
 ---
 
-## 🔌 Dokumentasi Endpoint API
+## 🔌 Endpoint API
 
 ### 1. `GET /health`
 
-Mengecek status kesiapan server dan memastikan ketiga artefak `.pkl` telah termuat di memori.
+Cek status server dan artefak model.
 
 ```json
 {
@@ -96,12 +81,12 @@ Mengecek status kesiapan server dan memastikan ketiga artefak `.pkl` telah termu
 
 ### 2. `POST /predict`
 
-Menjalankan inferensi klasifikasi akun (`0` = Non-Buzzer, `1` = Buzzer) dan mengembalikan probabilitas Meta-Learner Level-1, rincian probabilitas 3 Base Learners Level-0, serta hasil perhitungan 5 fitur perilaku.
+Klasifikasi akun buzzer dengan probabilitas dan detail fitur.
 
 <details>
-<summary><b>Lihat Contoh Request & Response JSON</b></summary>
+<summary><b>Contoh Request & Response</b></summary>
 
-**Request Body (`application/json`):**
+**Request:**
 
 ```json
 {
@@ -116,7 +101,7 @@ Menjalankan inferensi klasifikasi akun (`0` = Non-Buzzer, `1` = Buzzer) dan meng
 }
 ```
 
-**Response (`200 OK`):**
+**Response:**
 
 ```json
 {
@@ -144,9 +129,9 @@ Menjalankan inferensi klasifikasi akun (`0` = Non-Buzzer, `1` = Buzzer) dan meng
 
 ---
 
-## 🚀 Panduan Menjalankan & Deployment
+## 🚀 Menjalankan & Deployment
 
-### 1. Menjalankan Secara Lokal
+### Lokal
 
 ```bash
 python -m venv .venv
@@ -155,14 +140,13 @@ pip install -r requirements.txt
 uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Buka dokumentasi interaktif Swagger UI melalui `http://localhost:8000/docs`.
+Buka Swagger UI di `http://localhost:8000/docs`.
 
-### 2. Deployment ke Render.com (Docker)
+### Render.com (Docker)
 
-1. Hubungkan repositori ini ke layanan **Web Service** baru di [Render.com](https://render.com).
-2. Pilih **Runtime: Docker** dan paket **Free**.
-3. Tunggu hingga proses _build_ selesai dan status menjadi **Live**.
-4. Salin URL layanan publik Anda ke variabel `API_BASE_URL` pada repositori _frontend_ (`script.js`).
+1. Hubungkan repositori ke **Web Service** di Render.com
+2. Pilih **Runtime: Docker** dan paket **Free**
+3. Tunggu build selesai, salin URL ke variabel `API_BASE_URL` di frontend
 
 ---
 
