@@ -1,0 +1,18 @@
+# Virtual environment lokal
+.venv/
+venv/
+env/
+
+# Cache & file kompilasi Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Konfigurasi IDE & sistem operasi
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# File environment rahasia (jika suatu saat ditambahkan)
+.env
