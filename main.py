@@ -116,15 +116,18 @@ def predict_account(req: PredictionRequest):
     text_tfidf = tfidf_vectorizer.transform([cleaned])
     X_hybrid = scipy.sparse.hstack([beh_scaled, text_tfidf]).tocsr()
 
-    # Sesuai naskah: Kelas 0 = Non-Buzzer, Kelas 1 = Buzzer
+# BARU (SESUAI PEMETAAN ASLI MODEL .PKL: 0 = Buzzer, 1 = Non-Buzzer):
     classes = list(getattr(hybrid_model, "classes_", [0, 1]))
-    idx_non_buzzer = classes.index(0) if 0 in classes else 0
-    idx_buzzer = classes.index(1) if 1 in classes else 1
+    idx_buzzer = classes.index(0) if 0 in classes else 0
+    idx_non_buzzer = classes.index(1) if 1 in classes else 1
 
     final_probs = hybrid_model.predict_proba(X_hybrid)[0]
-    prob_non_buzzer = float(final_probs[idx_non_buzzer])
     prob_buzzer = float(final_probs[idx_buzzer])
-    prediction = int(hybrid_model.predict(X_hybrid)[0])
+    prob_non_buzzer = float(final_probs[idx_non_buzzer])
+
+    raw_pred = int(hybrid_model.predict(X_hybrid)[0])
+    is_buzzer = (raw_pred == 0)
+    prediction = 1 if is_buzzer else 0
 
     # Ekstrak probabilitas masing-masing Base Learner Level-0 untuk visualisasi sidang
     base_learners_probs = {}
